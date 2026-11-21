@@ -8,6 +8,20 @@ const PORT = process.env.PORT || 3000;
 
 app.use(express.json({ limit: '20mb' }));
 app.use(express.static(path.join(__dirname, 'public')));
+app.use(express.static(__dirname));
+
+// Ruta raíz explícita para evitar errores de despliegue en Render
+app.get('/', (req, res) => {
+  const publicPath = path.join(__dirname, 'public', 'index.html');
+  const rootPath = path.join(__dirname, 'index.html');
+  res.sendFile(publicPath, (err) => {
+    if (err) {
+      res.sendFile(rootPath, (err2) => {
+        if (err2) res.status(404).send('index.html no encontrado');
+      });
+    }
+  });
+});
 
 const API_KEY = (process.env.GEMINI_API_KEY || 'AQ.Ab8RN6J-aJvDVJvvrTe390XNRyct4TJCkMPTKP8uDr0A-RxSCw').trim();
 
