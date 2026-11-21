@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>xG Pro Stats AI — Cartelera y Evaluación</title>
+  <style>
+    :root {
+      --bg-main: #090d16;
+      --bg-card: #111827;
+      --bg-panel: #0f1623;
+      --border: #1f2937;
+      --accent: #00e599;
+      --accent-dim: rgba(0, 229, 153, 0.12);
+      --blue: #3b82f6;
+      --amber: #f59e0b;
+      --red: #ef4444;
+      --green: #10b981;
+      --text-main: #f3f4f6;
+      --text-muted: #9ca3af;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Roboto, sans-serif; }
+    body { background-color: var(--bg-main); color: var(--text-main); min-height: 100vh; }
+
+    header {
+      background: rgba(17, 24, 39, 0.96);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 24px;
+      position: sticky; top: 0; z-index: 50;
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand-badge { background: var(--accent); color: #04130d; font-weight: 900; padding: 4px 8px; border-radius: 6px; font-size: 14px; }
+    .brand h1 { font-size: 19px; font-weight: 800; }
+    .brand span { color: var(--accent); }
+    .live-sync-pill {
+      display: inline-flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 700;
+      background: rgba(0, 229, 153, 0.12); border: 1px solid rgba(0, 229, 153, 0.35);
+      color: var(--accent); padding: 4px 9px; border-radius: 99px;
+    }
+    .dot-pulse { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); animation: pulse 1.5s infinite; }
+    @keyframes pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.35; transform: scale(0.8); } }
+
+    .header-controls { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    select, input, button {
+      background: var(--bg-panel); border: 1px solid var(--border); color: var(--text-main);
+      padding: 8px 12px; border-radius: 8px; font-size: 13px; outline: none; cursor: pointer;
+    }
+    .btn-primary { background: var(--accent); color: #04130d; font-weight: 700; border: none; }
+    .btn-slip { background: linear-gradient(90deg, #3b82f6, #8b5cf6); color: #fff; font-weight: 700; border: none; }
+    .btn-builder { background: linear-gradient(90deg, #10b981, #3b82f6); color: #fff; font-weight: 700; border: none; }
+
+    .kpi-bar {
+      max-width: 1360px; margin: 18px auto 0; padding: 0 20px;
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px;
+    }
+    .kpi-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px; padding: 12px 16px; }
+    .kpi-label { font-size: 11px; text-transform: uppercase; color: var(--text-muted); }
+    .kpi-value { font-size: 20px; font-weight: 800; color: var(--accent); display: block; margin-top: 4px; }
+
+    .container { max-width: 1360px; margin: 18px auto 50px; padding: 0 20px; }
+
+    .builder-section {
+      background: var(--bg-card); border: 1px solid rgba(59, 130, 246, 0.4); border-radius: 14px;
+      padding: 20px; margin-bottom: 24px; box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+    }
+    .builder-title { font-size: 16px; font-weight: 800; color: #93c5fd; display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+    .builder-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 12px; margin-bottom: 12px; }
+    .builder-field { display: flex; flex-direction: column; gap: 5px; }
+    .builder-field label { font-size: 11px; text-transform: uppercase; color: var(--text-muted); font-weight: 700; }
+    .builder-results { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border); }
+
+    .section-header {
+      font-size: 17px; font-weight: 800; margin: 32px 0 14px; padding-bottom: 8px;
+      border-bottom: 2px solid var(--border); display: flex; align-items: center; gap: 10px;
+    }
+    .matches-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 16px; }
+
+    .match-card {
+      background: var(--bg-card); border: 1px solid var(--border); border-radius: 14px; padding: 16px;
+      display: flex; flex-direction: column; gap: 12px; transition: border-color 0.3s;
+    }
+    .match-card.live-card { border-color: rgba(239, 68, 68, 0.5); }
+    .match-card.post-card { border-color: rgba(16, 185, 129, 0.4); background: #0c131d; }
+
+    .card-top {
+      display: flex; justify-content: space-between; align-items: center; font-size: 11px;
+      color: var(--text-muted); border-bottom: 1px solid var(--border); padding-bottom: 8px;
+    }
+    .league-tag { font-weight: 700; color: #d1d5db; }
+    .live-badge { background: rgba(239, 68, 68, 0.22); color: #f87171; padding: 3px 8px; border-radius: 99px; font-weight: 800; }
+    .post-badge { background: rgba(16, 185, 129, 0.2); color: var(--green); padding: 3px 8px; border-radius: 99px; font-weight: 800; }
+    .pre-badge { background: rgba(59, 130, 246, 0.15); color: #93c5fd; padding: 3px 8px; border-radius: 99px; font-weight: 700; }
+
+    .teams-row { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; text-align: center; }
+    .team-box { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+    .team-box img { width: 40px; height: 40px; object-fit: contain; }
+    .team-name { font-size: 13px; font-weight: 700; }
+
+    .xg-center { background: var(--bg-panel); border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px; text-align: center; }
+    .xg-label { font-size: 10px; color: var(--text-muted); text-transform: uppercase; font-weight: 700; }
+    .xg-values { font-size: 15px; font-weight: 900; color: var(--accent); margin-top: 2px; }
+
+    .safe-pick-box {
+      background: rgba(0, 229, 153, 0.08); border: 1px solid rgba(0, 229, 153, 0.3);
+      border-radius: 9px; padding: 9px 12px; display: flex; flex-direction: column; gap: 3px;
+    }
+    .safe-tag { font-size: 10px; text-transform: uppercase; font-weight: 800; color: var(--accent); }
+    .safe-val { font-size: 13.5px; font-weight: 800; color: #fff; }
+
+    .btn-ai {
+      width: 100%; background: linear-gradient(90deg, rgba(0,229,153,0.16), rgba(59,130,246,0.16));
+      border: 1px solid rgba(0, 229, 153, 0.45); color: var(--accent); font-weight: 700; padding: 10px; border-radius: 9px; cursor: pointer;
+    }
+    .btn-ai:hover { background: var(--accent); color: #04130d; }
+
+    .empty-msg { font-size: 12px; color: var(--text-muted); font-style: italic; padding: 8px 0; }
+
+    .modal-overlay {
+      position: fixed; inset: 0; background: rgba(0, 0, 0, 0.85); display: none; align-items: center; justify-content: center; z-index: 100; padding: 14px;
+    }
+    .modal-overlay.active { display: flex; }
+    .modal-card {
+      background: var(--bg-card); border: 1px solid #374151; border-radius: 16px; max-width: 840px; width: 100%;
+      max-height: 92vh; overflow-y: auto; padding: 22px; position: relative;
+    }
+    .close-btn {
+      position: absolute; top: 16px; right: 16px; background: #1f2937; border: none; color: #fff;
+      width: 32px; height: 32px; border-radius: 50%; cursor: pointer; font-weight: bold;
+    }
+
+    .gr8-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin: 14px 0 10px; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
+    .gr8-tab { background: var(--bg-panel); border: 1px solid var(--border); color: var(--text-muted); padding: 6px 12px; border-radius: 8px; font-size: 12px; font-weight: 700; cursor: pointer; }
+    .gr8-tab.active { background: var(--accent); color: #04130d; border-color: var(--accent); }
+    .tab-pane { display: none; }
+    .tab-pane.active { display: block; }
+    .markets-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; }
+    .market-group { background: var(--bg-panel); border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
+    .market-group h5 { font-size: 11px; text-transform: uppercase; color: var(--accent); letter-spacing: 0.5px; margin-bottom: 8px; border-bottom: 1px solid var(--border); padding-bottom: 5px; }
+    .odd-row { display: flex; justify-content: space-between; align-items: center; font-size: 12.5px; padding: 4px 0; border-bottom: 1px dashed rgba(255,255,255,0.05); }
+    .odd-row span { color: #d1d5db; } .odd-row strong { color: #fff; }
+    .scores-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 8px; }
+    .score-chip { background: #1f2937; padding: 6px 4px; border-radius: 8px; text-align: center; font-size: 12px; }
+    .loader { text-align: center; padding: 40px 20px; color: var(--text-muted); grid-column: 1 / -1; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="brand">
+      <div class="brand-badge">xG AI</div>
+      <h1>xG Pro <span>Stats</span></h1>
+      <div class="live-sync-pill">
+        <span class="dot-pulse"></span>
+        <span>Cartelera 72h Activa</span>
+      </div>
+    </div>
+    <div class="header-controls">
+      <button class="btn-slip" onclick="openSlipModal()">📸 Analizar Foto de Boleta</button>
+      <input type="text" id="searchInput" placeholder="Buscar equipo..." />
+      <select id="leagueFilter"><option value="ALL">Todas las ligas</option></select>
+      <button class="btn-primary" onclick="loadMatches()">Actualizar</button>
+    </div>
+  </header>
+
+  <section class="kpi-bar">
+    <div class="kpi-card">
+      <span class="kpi-label">Partidos En Vivo Ahora</span>
+      <span class="kpi-value" id="kpiLive" style="color: #f87171;">0</span>
+    </div>
+    <div class="kpi-card">
+      <span class="kpi-label">Próximos Partidos (72h)</span>
+      <span class="kpi-value" id="kpiPre" style="color: #3b82f6;">0</span>
+    </div>
+    <div class="kpi-card">
+      <span class="kpi-label">Partidos Finalizados</span>
+      <span class="kpi-value" id="kpiPost" style="color: var(--green);">0</span>
+    </div>
+  </section>
+
+  <main class="container">
+
+    <!-- ARMAR COMBINADA -->
+    <div class="builder-section">
+      <div class="builder-title">⚡ Armar Combinada con IA (Monte Carlo & Dixon-Coles)</div>
+      <div class="builder-grid">
+        <div class="builder-field">
+          <label>Seleccionar Equipo de Preferencia</label>
+          <select id="builderTeamSelect">
+            <option value="">-- Elige un equipo de la cartelera --</option>
+          </select>
+        </div>
+        <div class="builder-field">
+          <label>Cuota Total Objetivo Buscada</label>
+          <input type="text" id="builderOddInput" placeholder="Ej: 2.50 o 3.00 (O déjalo libre)" />
+        </div>
+        <div class="builder-field" style="justify-content: flex-end;">
+          <button class="btn-builder" style="padding: 9px 16px; border-radius: 8px; cursor: pointer;" onclick="generateCustomCombinada()">
+            🎯 Generar Combinada Segura
+          </button>
+        </div>
+      </div>
+      <div id="builderResultArea" class="builder-results" style="display: none;"></div>
+    </div>
+
+    <!-- SECCIÓN 1: EN VIVO -->
+    <div class="section-header" style="color: #f87171;">🔴 Partidos En Vivo Ahora</div>
+    <div id="matchesLiveGrid" class="matches-grid"></div>
+
+    <!-- SECCIÓN 2: PRÓXIMOS -->
+    <div class="section-header" style="color: #93c5fd;">📅 Próximos Partidos (Cartelera 72 Horas)</div>
+    <div id="matchesPreGrid" class="matches-grid"></div>
+
+    <!-- SECCIÓN 3: FINALIZADOS CON EVALUACIÓN (VERDE / AZUL) -->
+    <div class="section-header" style="color: var(--green);">🏁 Partidos Finalizados (Evaluación: 🟢 Acertado | 🔵 No Acertado)</div>
+    <div id="matchesPostGrid" class="matches-grid"></div>
+
+    <div id="generalLoader" class="loader" style="display: none;">Cargando partidos de la cartelera mundial...</div>
+  </main>
+
+  <!-- Modal Detalle del Partido y Mercados GR8 con Desglose de Aciertos/Fallos -->
+  <div class="modal-overlay" id="aiModal">
+    <div class="modal-card">
+      <button class="close-btn" onclick="closeModal('aiModal')">✕</button>
+      <div id="modalHeader"></div>
+      <div id="modalBody"></div>
+    </div>
+  </div>
+
+  <!-- Modal Escáner de Boletas -->
+  <div class="modal-overlay" id="slipModal">
+    <div class="modal-card" style="max-width: 680px;">
+      <button class="close-btn" onclick="closeModal('slipModal')">✕</button>
+      <div style="font-size: 12px; color: #93c5fd; font-weight: 700;">ESCÁNER DE BOLETAS</div>
+      <h2 style="font-size: 19px; margin-top: 4px;">Analizar Foto de Combinada con IA</h2>
+      <input type="file" id="slipFileInput" accept="image/*" style="display: none;" onchange="handleSlipFile(event)" />
+      <div style="border: 2px dashed #374151; border-radius: 12px; padding: 24px; text-align: center; background: var(--bg-panel); cursor: pointer; margin-top: 12px;" onclick="document.getElementById('slipFileInput').click()">
+        <div style="font-size: 28px;">📸</div>
+        <div style="font-weight: 700; margin-top: 6px;">Haz clic para subir captura o pega con Ctrl + V</div>
+        <img id="slipPreview" style="max-width: 100%; max-height: 260px; border-radius: 10px; margin-top: 12px; display: none;" />
+      </div>
+      <button class="btn-primary" style="width: 100%; margin-top: 12px; padding: 11px;" onclick="submitSlipAnalysis()">
+        🚀 Calcular Probabilidad y Recomendación de Riesgo
+      </button>
+      <div id="slipResultArea" style="margin-top: 14px;"></div>
+    </div>
+  </div>
+
+  <script>
+    let allMatches = [];
+    let currentSlipBase64 = null;
+
+    async function loadMatches() {
+      try {
+        const res = await fetch('/api/matches');
+        const data = await res.json();
+        allMatches = data.matches || [];
+
+        const leagueSelect = document.getElementById('leagueFilter');
+        if (leagueSelect.options.length <= 1) {
+          (data.leagues || []).forEach(l => {
+            leagueSelect.innerHTML += `<option value="${l.id}">${l.name} (${l.country})</option>`;
+          });
+        }
+
+        const teamSelect = document.getElementById('builderTeamSelect');
+        teamSelect.innerHTML = '<option value="">-- Elige un equipo de la cartelera --</option>';
+        const uniqueTeams = new Set();
+        allMatches.forEach(m => {
+          uniqueTeams.add(m.home.name);
+          uniqueTeams.add(m.away.name);
+        });
+        uniqueTeams.forEach(t => {
+          teamSelect.innerHTML += `<option value="${t}">${t}</option>`;
+        });
+
+        updateKPIs(allMatches);
+        renderMatches();
+      } catch (err) {
+        document.getElementById('generalLoader').style.display = 'block';
+        document.getElementById('generalLoader').textContent = 'Error al cargar partidos.';
+      }
+    }
+
+    function updateKPIs(matches) {
+      const liveCount = matches.filter(m => m.statusState === 'in').length;
+      const preCount = matches.filter(m => m.statusState === 'pre').length;
+      const postCount = matches.filter(m => m.statusState === 'post').length;
+
+      document.getElementById('kpiLive').textContent = liveCount;
+      document.getElementById('kpiPre').textContent = preCount;
+      document.getElementById('kpiPost').textContent = postCount;
+    }
+
+    function renderMatches() {
+      const search = document.getElementById('searchInput').value.toLowerCase();
+      const league = document.getElementById('leagueFilter').value;
+
+      const filtered = allMatches.filter(m => {
+        const matchSearch = m.home.name.toLowerCase().includes(search) || m.away.name.toLowerCase().includes(search);
+        const matchLeague = league === 'ALL' || m.leagueId === league;
+        return matchSearch && matchLeague;
+      });
+
+      const liveMatches = filtered.filter(m => m.statusState === 'in');
+      const preMatches = filtered.filter(m => m.statusState === 'pre');
+      const postMatches = filtered.filter(m => m.statusState === 'post');
+
+      // Renderizar En Vivo
+      const liveGrid = document.getElementById('matchesLiveGrid');
+      if (liveMatches.length > 0) {
+        liveGrid.innerHTML = liveMatches.map(m => buildMatchCardHTML(m)).join('');
+      } else {
+        liveGrid.innerHTML = '<div class="empty-msg">No hay partidos en juego en este momento.</div>';
+      }
+
+      // Renderizar Próximos
+      const preGrid = document.getElementById('matchesPreGrid');
+      if (preMatches.length > 0) {
+        preGrid.innerHTML = preMatches.map(m => buildMatchCardHTML(m)).join('');
+      } else {
+        preGrid.innerHTML = '<div class="empty-msg">No hay próximos partidos en las próximas 72 horas con los filtros seleccionados.</div>';
+      }
+
+      // Renderizar Finalizados con Evaluación (Verde / Azul)
+      const postGrid = document.getElementById('matchesPostGrid');
+      if (postMatches.length > 0) {
+        postGrid.innerHTML = postMatches.map(m => buildMatchCardHTML(m)).join('');
+      } else {
+        postGrid.innerHTML = '<div class="empty-msg">No hay partidos finalizados recientes (últimas 24h).</div>';
+      }
+    }
+
+    function buildMatchCardHTML(m) {
+      const { homeXG, awayXG, isLive, isPost, safePick } = m.metrics;
+      const dayLabel = m.matchDayLabel || '';
+      const ev = m.postEvaluation;
+
+      // Si el partido está finalizado, mostramos el badge de acierto general en verde o azul
+      let postBadgeHtml = `<span class="post-badge">🏁 FINALIZADO (${m.home.score} - ${m.away.score})</span>`;
+      if (isPost && ev) {
+        const colorBg = ev.safePickColor === 'green' ? 'rgba(16, 185, 129, 0.2)' : 'rgba(59, 130, 246, 0.2)';
+        const colorText = ev.safePickColor === 'green' ? 'var(--green)' : 'var(--blue)';
+        const textLabel = ev.safePickColor === 'green' ? '🟢 PICK ACERTADO' : '🔵 PICK NO ACERTADO';
+        postBadgeHtml = `<span style="background:${colorBg}; color:${colorText}; padding:3px 8px; border-radius:99px; font-weight:800; font-size:11px;">${textLabel} (${m.home.score}-${m.away.score})</span>`;
+      }
+
+      return `
+        <div class="match-card ${isLive ? 'live-card' : ''} ${isPost ? 'post-card' : ''}">
+          <div class="card-top">
+            <span class="league-tag">${m.leagueName}</span>
+            ${isLive ? `<span class="live-badge">🔴 ${m.clock || 'En Juego'}</span>` : ''}
+            ${postBadgeHtml}
+            ${!isLive && !isPost ? `<span class="pre-badge">📅 ${dayLabel}</span>` : ''}
+          </div>
+          <div class="teams-row">
+            <div class="team-box">
+              <img src="${m.home.logo}" alt="${m.home.shortName}" />
+              <div class="team-name">${m.home.shortName}</div>
+            </div>
+            <div class="xg-center">
+              ${isLive || isPost
+                ? `<div class="xg-label" style="color:${isPost ? 'var(--green)' : '#f87171'};">Marcador</div>
+                   <div style="font-size:20px; font-weight:900; color:#fff;">${m.home.score} - ${m.away.score}</div>
+                   <div style="font-size:10px; color:var(--accent); margin-top:2px;">xG: ${homeXG} - ${awayXG}</div>`
+                : `<div class="xg-label">Proyección xG</div>
+                   <div class="xg-values">${homeXG} - ${awayXG}</div>`
+              }
+            </div>
+            <div class="team-box">
+              <img src="${m.away.logo}" alt="${m.away.shortName}" />
+              <div class="team-name">${m.away.shortName}</div>
+            </div>
+          </div>
+
+          <div class="safe-pick-box" style="border-color: ${isPost && ev ? (ev.safePickColor === 'green' ? 'var(--green)' : 'var(--blue)') : 'rgba(0, 229, 153, 0.3)'};">
+            <span class="safe-tag">🎯 Predicción Segura / Recomendada</span>
+            <span class="safe-val">${safePick}</span>
+          </div>
+
+          <button class="btn-ai" onclick="openMatchById('${m.id}')">
+            📊 ${isPost ? 'Ver Desglose de Aciertos (Verde/Azul)' : 'Ver Todos los Mercados GR8 & Predicción IA'}
+          </button>
+        </div>
+      `;
+    }
+
+    function openMatchById(id) {
+      const match = allMatches.find(m => m.id === id);
+      if (match) analyzeMatch(match);
+    }
+
+    function switchGr8Tab(tabId, btn) {
+      document.querySelectorAll('.gr8-tab').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById(tabId).classList.add('active');
+    }
+
+    function buildGr8TabsHTML(match) {
+      const m = match.metrics;
+      const ev = match.postEvaluation;
+
+      // Si el partido está finalizado, podemos mostrar una sección especial con los resultados en verde y azul
+      let evaluationSection = '';
+      if (match.statusState === 'post' && ev) {
+        let hitsHtml = ev.hits.map(h => `<div style="color: var(--green); font-size: 12px; padding: 3px 0;">🟢 <strong>${h.market}</strong> — ACERTADO</div>`).join('');
+        let missesHtml = ev.misses.map(ms => `<div style="color: var(--blue); font-size: 12px; padding: 3px 0;">🔵 <strong>${ms.market}</strong> — NO ACERTADO</div>`).join('');
+
+        evaluationSection = `
+          <div style="background: rgba(15, 22, 35, 0.9); border: 1px solid var(--border); border-radius: 12px; padding: 14px; margin-bottom: 14px;">
+            <div style="font-size: 12px; font-weight: 800; color: #93c5fd; text-transform: uppercase; margin-bottom: 8px;">📋 Evaluación de Pronósticos del Partido (Resultado Final: ${ev.actualScore})</div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+              <div>
+                <div style="font-size: 11px; color: var(--green); font-weight: 700; text-transform: uppercase;">Aciertos (Verde):</div>
+                ${hitsHtml || '<div style="font-size:11px; color:var(--text-muted)">Ninguno</div>'}
+              </div>
+              <div>
+                <div style="font-size: 11px; color: var(--blue); font-weight: 700; text-transform: uppercase;">No Acertados (Azul):</div>
+                ${missesHtml || '<div style="font-size:11px; color:var(--text-muted)">Ninguno</div>'}
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      return `
+        ${evaluationSection}
+        <div class="gr8-tabs">
+          <button class="gr8-tab active" onclick="switchGr8Tab('tab-principales', this)">Principales y Combos</button>
+          <button class="gr8-tab" onclick="switchGr8Tab('tab-goles', this)">Goles y Hándicaps</button>
+          <button class="gr8-tab" onclick="switchGr8Tab('tab-tiempos', this)">1er / 2do Tiempo y HT/FT</button>
+          <button class="gr8-tab" onclick="switchGr8Tab('tab-especiales', this)">Tarjetas, Córners y Exactos</button>
+        </div>
+
+        <div id="tab-principales" class="tab-pane active">
+          <div class="markets-grid">
+            <div class="market-group">
+              <h5>🏆 1X2, Doble Op. y Sin Empate</h5>
+              <div class="odd-row"><span>1 (${match.home.shortName})</span><strong>${m.prob1X2.home}%</strong></div>
+              <div class="odd-row"><span>X (Empate)</span><strong>${m.prob1X2.draw}%</strong></div>
+              <div class="odd-row"><span>2 (${match.away.shortName})</span><strong>${m.prob1X2.away}%</strong></div>
+              <div class="odd-row"><span>Doble Oportunidad 1X</span><strong>${m.doubleChance['1X']}%</strong></div>
+              <div class="odd-row"><span>Doble Oportunidad X2</span><strong>${m.doubleChance['X2']}%</strong></div>
+            </div>
+            <div class="market-group">
+              <h5>⚡ Combos Resultado + Goles</h5>
+              <div class="odd-row"><span>Ambos Marcan: SÍ</span><strong>${m.goals.bttsYes}%</strong></div>
+              <div class="odd-row"><span>1 y Más de 1.5 Goles</span><strong>${m.combos.homeAndOver15}%</strong></div>
+              <div class="odd-row"><span>2 y Más de 1.5 Goles</span><strong>${m.combos.awayAndOver15}%</strong></div>
+            </div>
+          </div>
+        </div>
+
+        <div id="tab-goles" class="tab-pane">
+          <div class="markets-grid">
+            <div class="market-group">
+              <h5>⚽ Líneas de Goles</h5>
+              <div class="odd-row"><span>Más de 1.5 Goles</span><strong>${m.goals.over15}%</strong></div>
+              <div class="odd-row"><span>Más de 2.5 Goles</span><strong>${m.goals.over25}%</strong></div>
+              <div class="odd-row"><span>Menos de 2.5 Goles</span><strong>${m.goals.under25}%</strong></div>
+            </div>
+            <div class="market-group">
+              <h5>🎯 Hándicaps</h5>
+              <div class="odd-row"><span>Hándicap ${match.home.shortName} (-1.5)</span><strong>${m.handicaps.ahHomeMinus15}%</strong></div>
+              <div class="odd-row"><span>Hándicap ${match.away.shortName} (-1.5)</span><strong>${m.handicaps.ahAwayMinus15}%</strong></div>
+            </div>
+          </div>
+        </div>
+
+        <div id="tab-tiempos" class="tab-pane">
+          <div class="markets-grid">
+            <div class="market-group">
+              <h5>⏱️ 1er Tiempo (HT)</h5>
+              <div class="odd-row"><span>Más de 0.5 Goles 1T</span><strong>75%</strong></div>
+              <div class="odd-row"><span>Más de 1.5 Goles 1T</span><strong>40%</strong></div>
+            </div>
+            <div class="market-group">
+              <h5>🔄 Descanso / Final (HT/FT)</h5>
+              <div class="odd-row"><span>Local / Local (1/1)</span><strong>20%</strong></div>
+              <div class="odd-row"><span>Empate / Empate (X/X)</span><strong>20%</strong></div>
+            </div>
+          </div>
+        </div>
+
+        <div id="tab-especiales" class="tab-pane">
+          <div class="markets-grid">
+            <div class="market-group">
+              <h5>🟨🟥 Tarjetas y Córners</h5>
+              <div class="odd-row"><span>Más de 3.5 Amarillas</span><strong>${m.cards.over35}%</strong></div>
+              <div class="odd-row"><span>Más de 8.5 Córners</span><strong>${m.corners.over85}%</strong></div>
+            </div>
+            <div class="market-group">
+              <h5>🎲 Top Marcadores Exactos</h5>
+              <div class="scores-grid">
+                ${m.topScores.map(s => `<div class="score-chip"><strong>${s.score}</strong><br/><span style="color:var(--accent)">${s.prob}%</span></div>`).join('')}
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    async function analyzeMatch(match) {
+      const modal = document.getElementById('aiModal');
+      const header = document.getElementById('modalHeader');
+      const body = document.getElementById('modalBody');
+      const m = match.metrics;
+
+      header.innerHTML = `
+        <div style="font-size: 12px; color: var(--accent); font-weight: 800;">${match.leagueName} (${match.country})</div>
+        <h2 style="font-size: 19px; margin-top: 4px;">${match.home.name} vs ${match.away.name}</h2>
+        <div style="font-size: 12px; color: var(--text-muted); margin-top: 3px;">xG Proyectado: <strong>${m.homeXG} - ${m.awayXG}</strong></div>
+      `;
+
+      body.innerHTML = `<div id="aiSummarySlot" class="loader" style="padding: 18px;">🤖 Calculando recomendación IA...</div>
+                        <div id="modalGr8Container">${buildGr8TabsHTML(match)}</div>`;
+      modal.classList.add('active');
+
+      try {
+        const res = await fetch('/api/analyze', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ match })
+        });
+        const data = await res.json();
+        const ai = data.analysis;
+
+        document.getElementById('aiSummarySlot').outerHTML = `
+          <div style="background: var(--accent-dim); border: 1px solid var(--accent); border-radius: 12px; padding: 14px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;">
+            <div>
+              <div style="font-size: 11px; text-transform: uppercase; color: var(--accent); font-weight: 800;">🎯 Predicción Segura Recomendada</div>
+              <div style="font-size: 18px; font-weight: 900; color: #fff; margin-top: 2px;">${ai.pick_principal}</div>
+              <div style="font-size: 12px; color: #d1d5db; margin-top: 4px;">Alternativa: <strong>${ai.mercado_secundario}</strong></div>
+            </div>
+            <div style="background: var(--accent); color: #04130d; font-weight: 900; padding: 8px 14px; border-radius: 10px; text-align: center;">
+              <div style="font-size: 10px;">CONFIANZA</div>
+              <div style="font-size: 20px;">${ai.confianza}%</div>
+            </div>
+          </div>
+        `;
+      } catch (err) {
+        document.getElementById('aiSummarySlot').innerHTML = `Recomendación basada en xG: ${m.safePick}`;
+      }
+    }
+
+    async function generateCustomCombinada() {
+      const selectedTeam = document.getElementById('builderTeamSelect').value;
+      const targetOdd = document.getElementById('builderOddInput').value;
+      const resultArea = document.getElementById('builderResultArea');
+
+      resultArea.style.display = 'block';
+      resultArea.innerHTML = '<div class="loader" style="padding: 20px;">🤖 Armando combinada con IA y xG Pro...</div>';
+
+      try {
+        const res = await fetch('/api/build-combinada', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ teamNames: selectedTeam ? [selectedTeam] : [], targetOdd, availableMatches: allMatches })
+        });
+        const data = await res.json();
+        const r = data.result;
+
+        let selectionsHtml = (r.selecciones || []).map(s => {
+          let badgeColor = 'rgba(59, 130, 246, 0.15)';
+          let borderColor = 'rgba(59, 130, 246, 0.4)';
+          let statusText = '⏳ EN JUEGO / PENDIENTE';
+          let statusColor = 'var(--blue)';
+
+          if (s.finalizado) {
+            if (s.acertada) {
+              badgeColor = 'rgba(16, 185, 129, 0.2)';
+              borderColor = 'rgba(16, 185, 129, 0.5)';
+              statusText = '🟢 ACERTADO (Salió)';
+              statusColor = 'var(--green)';
+            } else {
+              badgeColor = 'rgba(59, 130, 246, 0.15)';
+              borderColor = 'rgba(59, 130, 246, 0.5)';
+              statusText = '🔵 NO ACERTADO';
+              statusColor = 'var(--blue)';
+            }
+          }
+
+          return `
+            <div style="background: ${badgeColor}; border: 1px solid ${borderColor}; border-radius: 8px; padding: 10px; margin-top: 6px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
+              <div>
+                <div style="font-weight: 700; font-size: 13px;">${s.partido}</div>
+                <div style="font-size: 11.5px; color: #fff;">Mercado: <strong>${s.mercado}</strong> (${s.comentario})</div>
+                <div style="font-size: 11px; font-weight: 800; color: ${statusColor}; margin-top: 2px;">${statusText}</div>
+              </div>
+              <div style="text-align: right;">
+                <div style="font-weight: 800; color: #fff;">Cuota: ${s.cuota_parcial}</div>
+                <div style="font-size: 10.5px; color: var(--text-muted);">Prob: ${s.probabilidad_real}%</div>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        resultArea.innerHTML = `
+          <div style="background: var(--accent-dim); border: 1px solid var(--accent); border-radius: 12px; padding: 14px; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;">
+            <div>
+              <div style="font-size: 11px; text-transform: uppercase; color: var(--accent); font-weight: 800;">🎟️ Combinada Generada — ${r.veredicto}</div>
+              <div style="font-size: 18px; font-weight: 900; color: #fff; margin-top: 2px;">Cuota Total: ${r.cuota_estimada_combinada}</div>
+              <div style="font-size: 12px; color: #d1d5db; margin-top: 4px;">${r.razon_ia}</div>
+            </div>
+            <div style="background: var(--accent); color: #04130d; font-weight: 900; padding: 8px 14px; border-radius: 10px; text-align: center;">
+              <div style="font-size: 10px;">PROB. ÉXITO</div>
+              <div style="font-size: 20px;">${r.probabilidad_exito_estimada}%</div>
+            </div>
+          </div>
+          <div style="margin-top: 10px; font-size: 11.5px; font-weight: 700; color: var(--text-muted); text-transform: uppercase;">Estado de las Selecciones (🟢 Verde si acertó, 🔵 Azul si no):</div>
+          ${selectionsHtml}
+        `;
+      } catch (err) {
+        resultArea.innerHTML = `<div style="color: #f87171; padding: 10px;">Error al generar la combinada. Intenta nuevamente.</div>`;
+      }
+    }
+
+    function openSlipModal() { document.getElementById('slipModal').classList.add('active'); }
+    function closeModal(id) { document.getElementById(id).classList.remove('active'); }
+
+    function setSlipImage(dataUrl) {
+      currentSlipBase64 = dataUrl;
+      const preview = document.getElementById('slipPreview');
+      preview.src = dataUrl;
+      preview.style.display = 'inline-block';
+    }
+
+    function handleSlipFile(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = e => setSlipImage(e.target.result);
+      reader.readAsDataURL(file);
+    }
+
+    async function submitSlipAnalysis() {
+      const resultArea = document.getElementById('slipResultArea');
+      resultArea.innerHTML = '<div class="loader" style="padding: 20px;">🤖 Analizando boleta y detectando riesgos improbables...</div>';
+
+      try {
+        const res = await fetch('/api/analyze-slip', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ imageBase64: currentSlipBase64 })
+        });
+        const data = await res.json();
+        const r = data.result;
+
+        let probableHtml = (r.lo_mas_probable || []).map(s => `
+          <div style="background: rgba(16, 185, 129, 0.15); border: 1px solid rgba(16, 185, 129, 0.4); border-radius: 8px; padding: 8px; margin-top: 4px; display: flex; justify-content: space-between; align-items: center;">
+            <div><strong style="font-size:12px; color:#6ee7b7;">${s.partido}</strong><br/><span style="font-size:11px; color:var(--accent);">${s.mercado} (${s.probabilidad})</span></div>
+            <div style="text-align:right; font-size:12px; font-weight:bold;">Cuota: ${s.cuota}</div>
+          </div>
+        `).join('');
+
+        let arriesgadoHtml = (r.arriesgado || []).map(s => `
+          <div style="background: rgba(239, 68, 68, 0.15); border: 1px solid rgba(239, 68, 68, 0.4); border-radius: 8px; padding: 8px; margin-top: 4px; display: flex; justify-content: space-between; align-items: center;">
+            <div><strong style="font-size:12px; color:#fca5a5;">${s.partido}</strong><br/><span style="font-size:11px; color:#f87171;">${s.mercado} (${s.probabilidad}) - <strong>${s.nota}</strong></span></div>
+            <div style="text-align:right; font-size:12px; font-weight:bold;">Cuota: ${s.cuota}</div>
+          </div>
+        `).join('');
+
+        resultArea.innerHTML = `
+          <div style="background: var(--accent-dim); border: 1px solid var(--accent); border-radius: 12px; padding: 14px; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;">
+            <div>
+              <div style="font-size: 11px; text-transform: uppercase; color: var(--accent); font-weight: 800;">${r.tipo_ticket} — ${r.veredicto_general}</div>
+              <div style="font-size: 18px; font-weight: 900; color: #fff; margin-top: 2px;">Cuota Detectada: ${r.cuota_total_detectada}</div>
+            </div>
+            <div style="background: var(--accent); color: #04130d; font-weight: 900; padding: 8px 14px; border-radius: 10px; text-align: center;">
+              <div style="font-size: 10px;">PROB. ÉXITO</div>
+              <div style="font-size: 20px;">${r.probabilidad_exito_total}%</div>
+            </div>
+          </div>
+
+          <div style="background: rgba(239, 68, 68, 0.12); border: 1px solid var(--red); border-radius: 10px; padding: 10px; margin-top: 12px; color: #fca5a5; font-size: 12.5px; font-weight: 600;">
+            ${r.advertencia_improbable}
+          </div>
+
+          <div style="margin-top: 12px; font-size: 11px; font-weight: 800; color: var(--green); text-transform: uppercase;">🟢 Lo Más Probable:</div>
+          ${probableHtml}
+
+          <div style="margin-top: 10px; font-size: 11px; font-weight: 800; color: var(--blue); text-transform: uppercase;">🔵 Lo Menos Probable / No Acertado:</div>
+          ${arriesgadoHtml}
+        `;
+      } catch (err) {
+        resultArea.innerHTML = `<div style="color: #f87171;">Error al analizar la imagen.</div>`;
+      }
+    }
+
+    document.getElementById('searchInput').addEventListener('input', renderMatches);
+    document.getElementById('leagueFilter').addEventListener('change', renderMatches);
+
+    loadMatches();
+  </script>
+</body>
+</html>
